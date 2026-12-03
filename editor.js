@@ -12,7 +12,25 @@
   const storageKey = '733-course-edits:' + edition;
   let drafts = {};
   let persistent = true;
-  try { drafts = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; }
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) drafts = JSON.parse(saved) || {};
+    else if (window.courseSource.previous) {
+      // Retain personal edits only where the underlying lesson field is unchanged.
+      const { edition: previousEdition, ranges } = window.courseSource.previous;
+      const previous = JSON.parse(localStorage.getItem('733-course-edits:' + previousEdition) || '{}');
+      for (const [key, spans] of Object.entries(ranges)) {
+        for (const [index, value] of Object.entries(previous[key] || {})) {
+          const i = Number(index);
+          const span = spans.find(([start, , count]) => i >= start && i < start + count);
+          if (span && Number.isInteger(i) && typeof value === 'string') {
+            (drafts[key] ||= {})[span[1] + i - span[0]] = value;
+          }
+        }
+      }
+      localStorage.setItem(storageKey, JSON.stringify(drafts));
+    }
+  }
   catch { persistent = false; }
 
   const [action, initial] = location.hash.slice(1).split('/');
@@ -99,7 +117,25 @@
     const el = event.target.closest('[data-field]');
     if (!editing || !el) return;
     if (persistent) {
-      try { drafts = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch { persistent = false; }
+      try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) drafts = JSON.parse(saved) || {};
+    else if (window.courseSource.previous) {
+      // Retain personal edits only where the underlying lesson field is unchanged.
+      const { edition: previousEdition, ranges } = window.courseSource.previous;
+      const previous = JSON.parse(localStorage.getItem('733-course-edits:' + previousEdition) || '{}');
+      for (const [key, spans] of Object.entries(ranges)) {
+        for (const [index, value] of Object.entries(previous[key] || {})) {
+          const i = Number(index);
+          const span = spans.find(([start, , count]) => i >= start && i < start + count);
+          if (span && Number.isInteger(i) && typeof value === 'string') {
+            (drafts[key] ||= {})[span[1] + i - span[0]] = value;
+          }
+        }
+      }
+      localStorage.setItem(storageKey, JSON.stringify(drafts));
+    }
+  } catch { persistent = false; }
     }
     (drafts[page] ||= {})[el.dataset.field] = clean(el.innerHTML);
     remember();
